@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Hind Siliguri", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-bangla: "Hind Siliguri", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    overflow-x: hidden;
+  }
+}
+
+.font-bangla {
+  font-family: var(--font-bangla);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom subtle scrollbars for horizontal chips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes splash-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes splash-ring-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes splash-progress {
+  0% {
+    width: 8%;
+  }
+  55% {
+    width: 72%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+@keyframes splash-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.85);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+}
+
+.animate-splash-pop {
+  animation: splash-pop 550ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-splash-ring {
+  animation: splash-ring-spin 2.2s linear infinite;
+}
+
+.animate-splash-progress {
+  animation: splash-progress 1.75s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.animate-splash-dot-1 {
+  animation: splash-dot 1.2s ease-in-out infinite 0s;
+}
+
+.animate-splash-dot-2 {
+  animation: splash-dot 1.2s ease-in-out infinite 0.2s;
+}
+
+.animate-splash-dot-3 {
+  animation: splash-dot 1.2s ease-in-out infinite 0.4s;
+}
+

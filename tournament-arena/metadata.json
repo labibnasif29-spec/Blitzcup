@@ -1,0 +1,6 @@
+{
+  "name": "Tournament Arena",
+  "description": "Mobile-first eFootball Tournament Arena web app for competitive 1v1 matches, championships, instant wallet management, and player leaderboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
