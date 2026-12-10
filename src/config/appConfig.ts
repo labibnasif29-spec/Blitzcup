@@ -37,7 +37,7 @@ export const APP_CONFIG = {
   minDepositAmount: 20,
   minWithdrawAmount: 100,
   quickDepositChips: [50, 100, 200, 500] as const,
-  maxScreenshotBytes: 2 * 1024 * 1024, // 2MB
+  maxScreenshotBytes: 5 * 1024 * 1024, // 5MB
   allowedScreenshotTypes: ['image/jpeg', 'image/png', 'image/webp'] as const,
   referBonusAmount: 10,
   // Optional custom logo URLs/paths — if set, Wallet renders <img> instead of the default SVG logo

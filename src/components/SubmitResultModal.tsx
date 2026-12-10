@@ -10,8 +10,21 @@ import {
   X,
 } from 'lucide-react';
 import { APP_CONFIG } from '../config/appConfig';
+import { isSupabaseConfigured, supabase } from '../config/supabase';
 import { useApp } from '../context/AppContext';
 import type { Tournament } from '../types';
+
+const MEDIA_BUCKET = 'blitzcup-media';
+
+function resolveSafeImageExt(file: File): string {
+  const fromName = file.name.split('.').pop()?.trim().toLowerCase() ?? '';
+  if (['jpg', 'jpeg', 'png', 'webp'].includes(fromName)) {
+    return fromName;
+  }
+  if (file.type === 'image/png') return 'png';
+  if (file.type === 'image/webp') return 'webp';
+  return 'jpg';
+}
 
 interface SubmitResultModalProps {
   tournament: Tournament | null;
@@ -19,24 +32,37 @@ interface SubmitResultModalProps {
 }
 
 export function SubmitResultModal({ tournament, onClose }: SubmitResultModalProps) {
-  const { submitMatchResult } = useApp();
+  const { user, submitMatchResult } = useApp();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [outcome, setOutcome] = useState<'won' | 'lost' | null>(null);
   const [myGoals, setMyGoals] = useState<number>(0);
   const [oppGoals, setOppGoals] = useState<number>(0);
+  const [screenshotFile, setScreenshotFile] = useState<File | null>(null);
   const [screenshotName, setScreenshotName] = useState('');
   const [screenshotPreview, setScreenshotPreview] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (screenshotPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(screenshotPreview);
+      }
+    };
+  }, [screenshotPreview]);
+
+  useEffect(() => {
     if (tournament) {
       setOutcome(null);
       setMyGoals(0);
       setOppGoals(0);
+      setScreenshotFile(null);
       setScreenshotName('');
-      setScreenshotPreview('');
+      setScreenshotPreview((prev) => {
+        if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+        return '';
+      });
       setSubmitting(false);
       setError(null);
     }
@@ -72,26 +98,27 @@ export function SubmitResultModal({ tournament, onClose }: SubmitResultModalProp
     }
 
     if (file.size > APP_CONFIG.maxScreenshotBytes) {
-      setError('ছবির সাইজ ২ MB এর কম হতে হবে।');
+      setError('ছবির সাইজ ৫ MB এর কম হতে হবে।');
       e.target.value = '';
       return;
     }
 
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = typeof reader.result === 'string' ? reader.result : '';
-      setScreenshotPreview(result);
-      setScreenshotName(file.name);
-    };
-    reader.onerror = () => {
-      setError('ছবিটি লোড করা যায়নি, আবার চেষ্টা করুন।');
-    };
-    reader.readAsDataURL(file);
+    const objectUrl = URL.createObjectURL(file);
+    setScreenshotFile(file);
+    setScreenshotName(file.name);
+    setScreenshotPreview((prev) => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return objectUrl;
+    });
   };
 
   const clearImage = () => {
+    setScreenshotFile(null);
     setScreenshotName('');
-    setScreenshotPreview('');
+    setScreenshotPreview((prev) => {
+      if (prev.startsWith('blob:')) URL.revokeObjectURL(prev);
+      return '';
+    });
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -106,20 +133,50 @@ export function SubmitResultModal({ tournament, onClose }: SubmitResultModalProp
       setError('প্রথমে সিলেক্ট করুন আপনি জিতেছেন নাকি হেরেছেন।');
       return;
     }
-    if (!screenshotPreview) {
-      setError('দয়া করে ম্যাচের স্ক্রিনশট আপলোড করুন (JPG/PNG/WEBP, সর্বোচ্চ ২ MB)।');
+    if (!screenshotFile) {
+      setError('দয়া করে ম্যাচের স্ক্রিনশট আপলোড করুন (JPG/PNG/WEBP, সর্বোচ্চ ৫ MB)।');
+      return;
+    }
+    if (!isSupabaseConfigured || !user?.id) {
+      setError('স্ক্রিনশট আপলোড করার জন্য লগইন থাকা প্রয়োজন।');
       return;
     }
 
     setSubmitting(true);
     try {
+      const ext = resolveSafeImageExt(screenshotFile);
+      const filePath = `${user.id}/${tournament.id}-${Date.now()}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from(MEDIA_BUCKET)
+        .upload(filePath, screenshotFile, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: screenshotFile.type || undefined,
+        });
+
+      if (uploadError) {
+        setError(uploadError.message || 'স্ক্রিনশট আপলোড করা যায়নি, আবার চেষ্টা করুন।');
+        return;
+      }
+
+      const { data: publicUrlData } = supabase.storage
+        .from(MEDIA_BUCKET)
+        .getPublicUrl(filePath);
+
+      const publicUrl = publicUrlData?.publicUrl?.trim() || '';
+      if (!publicUrl || !publicUrl.startsWith('https://')) {
+        setError('আপলোড করা স্ক্রিনশটের পাবলিক লিংক পাওয়া যায়নি।');
+        return;
+      }
+
       const res = await submitMatchResult({
         tournament_id: tournament.id,
         outcome,
         my_score: myGoals,
         opponent_score: oppGoals,
         screenshot_name: screenshotName,
-        screenshot_data_url: screenshotPreview,
+        screenshot_data_url: publicUrl,
       });
 
       if (!res.ok) {
@@ -349,7 +406,7 @@ export function SubmitResultModal({ tournament, onClose }: SubmitResultModalProp
                   📷 ম্যাচের স্ক্রিনশট দিন
                 </p>
                 <p className="text-[11px] font-medium text-slate-500">
-                  JPG, PNG বা WEBP · সর্বোচ্চ 2MB
+                  JPG, PNG বা WEBP · সর্বোচ্চ 5MB
                 </p>
               </button>
             )}
